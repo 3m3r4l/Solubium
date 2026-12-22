@@ -48,7 +48,14 @@ async fn rpc_call(client: &Client, rpc_url: &str, method: &str, params: Value) -
         .json(&body)
         .send()
         .await
-        .map_err(|e| ApiError::RpcError(format!("RPC request failed: {e}")))?;
+        .map_err(|e| {
+            // Never expose the RPC URL (it may contain a private Helius API key)
+            if e.is_timeout() {
+                ApiError::RpcError("RPC request timed out".to_string())
+            } else {
+                ApiError::RpcError("Upstream RPC connection failed".to_string())
+            }
+        })?;
 
     if !resp.status().is_success() {
         return Err(ApiError::RpcError(format!(

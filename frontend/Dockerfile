@@ -12,6 +12,7 @@ COPY . .
 
 # Build for production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV DOCKER_BUILD=1
 RUN npm run build
 
 # Runner stage

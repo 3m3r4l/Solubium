@@ -1,9 +1,12 @@
+use std::net::IpAddr;
 use std::time::Duration;
 
-use reqwest::Client;
+use reqwest::{Client, Url};
 use serde_json::{json, Value};
 
 use crate::types::WebData;
+
+const MAX_FALLBACK_BYTES: usize = 512 * 1024;
 
 const RED_FLAG_PHRASES: &[(&str, &str)] = &[
     ("guaranteed", "Guaranteed return claims"),
@@ -55,6 +58,16 @@ pub async fn analyze_website(
             });
         }
     };
+
+    // SSRF guard: only allow public http(s) URLs
+    if validate_public_http_url(url).is_err() {
+        return Ok(WebData {
+            reachable: false,
+            flags: Vec::new(),
+            has_socials: false,
+            has_docs: false,
+        });
+    }
 
     let markdown = if let Some(api_key) = firecrawl_api_key {
         scrape_with_firecrawl(client, api_key, url).await
@@ -124,15 +137,70 @@ async fn scrape_fallback_http(client: &Client, url: &str) -> Result<String, Stri
         .timeout(Duration::from_secs(8))
         .send()
         .await
-        .map_err(|e| format!("HTTP fallback failed: {e}"))?;
+        .map_err(|_| "HTTP fallback request failed".to_string())?;
 
     if !resp.status().is_success() {
         return Err(format!("HTTP fallback status {}", resp.status()));
     }
 
-    resp.text()
+    let bytes = resp
+        .bytes()
         .await
-        .map_err(|e| format!("Failed reading response text: {e}"))
+        .map_err(|_| "Failed reading response body".to_string())?;
+
+    let slice = if bytes.len() > MAX_FALLBACK_BYTES {
+        &bytes[..MAX_FALLBACK_BYTES]
+    } else {
+        &bytes[..]
+    };
+
+    Ok(String::from_utf8_lossy(slice).into_owned())
+}
+
+fn validate_public_http_url(raw: &str) -> Result<(), String> {
+    let parsed = Url::parse(raw).map_err(|_| "Invalid URL".to_string())?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        _ => return Err("Unsupported URL scheme".to_string()),
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "Missing host".to_string())?
+        .to_lowercase();
+
+    if host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+        || host == "metadata.google.internal"
+    {
+        return Err("Disallowed host".to_string());
+    }
+
+    if let Ok(ip) = host.trim_matches(|c| c == '[' || c == ']').parse::<IpAddr>() {
+        let is_blocked = match ip {
+            IpAddr::V4(v4) => {
+                v4.is_private()
+                    || v4.is_loopback()
+                    || v4.is_link_local()
+                    || v4.is_broadcast()
+                    || v4.is_unspecified()
+                    || v4.is_multicast()
+            }
+            IpAddr::V6(v6) => {
+                v6.is_loopback()
+                    || v6.is_unspecified()
+                    || v6.is_multicast()
+                    || v6.segments()[0] & 0xfe00 == 0xfc00
+                    || v6.segments()[0] & 0xffc0 == 0xfe80
+            }
+        };
+        if is_blocked {
+            return Err("Disallowed IP range".to_string());
+        }
+    }
+
+    Ok(())
 }
 
 pub fn evaluate_content(content: &str) -> WebData {

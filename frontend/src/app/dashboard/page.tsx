@@ -33,7 +33,7 @@ export default function DashboardPage() {
   const { lang, t } = useLang();
   const [authChecked, setAuthChecked] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const { audits, dbPermissionError } = useLiveAudits("dashboard-audits");
+  const { audits, connected } = useLiveAudits("dashboard-audits");
   const [searchMint, setSearchMint] = useState("");
   const [levelFilter, setLevelFilter] = useState<RiskLevel | "ALL">("ALL");
   const [tab, setTab] = useState<"general" | "escaner">("general");
@@ -206,7 +206,7 @@ export default function DashboardPage() {
               </div>
               <p className="mt-2 font-mono text-3xl font-bold text-white">{metrics.total}</p>
               <p className="mt-1 font-mono text-[11px] text-slate-500">
-                {t("Últimos 50 registros en tiempo real", "Latest 50 real-time records")}
+                {t("Últimos 100 registros en tiempo real", "Latest 100 real-time records")}
               </p>
             </div>
 
@@ -284,9 +284,20 @@ export default function DashboardPage() {
 
           <section className="rounded-2xl border border-radar-border bg-radar-panel/90 p-4 backdrop-blur sm:p-6">
             <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-              <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-white">
-                {t("Historial de Auditorías en Tiempo Real", "Real-Time Audit History")}
-              </h2>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="font-mono text-sm font-bold uppercase tracking-wider text-white">
+                  {t("Historial de Auditorías en Tiempo Real", "Real-Time Audit History")}
+                </h2>
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                    connected
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                      : "border-sky-500/30 bg-sky-500/10 text-sky-300"
+                  }`}
+                >
+                  {connected ? t("TIEMPO REAL", "REALTIME") : t("SINCRONIZADO", "LIVE SYNC")}
+                </span>
+              </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative flex-1 sm:flex-none">
@@ -316,18 +327,6 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
-
-            {dbPermissionError && (
-              <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5 font-mono text-[11px] text-amber-200">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-                <span>
-                  {t(
-                    "Error de permisos de Supabase. No se pudo sincronizar el feed de auditorías en tiempo real. Verifica que la tabla `audits` y la publicación de Realtime estén configuradas correctamente.",
-                    "Supabase permission error. The real-time audit feed could not be synced. Make sure the `audits` table and the Realtime publication are set up correctly."
-                  )}
-                </span>
-              </div>
-            )}
 
             {/* Mobile Card View (< 768px) */}
             <div className="mt-4 space-y-3 md:hidden">

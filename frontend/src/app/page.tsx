@@ -13,12 +13,20 @@ import {
   Volume2,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
+import { useLiveAudits } from "@/lib/useLiveAudits";
 import { useLang } from "@/lib/i18n";
 
 export default function HomePage() {
   const { t } = useLang();
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [stats, setStats] = useState({ total: 0, avgScore: 0, critical: 0 });
+  const { audits } = useLiveAudits("home-telemetry");
+  const stats = {
+    total: audits.length,
+    avgScore: audits.length
+      ? Math.round(audits.reduce((acc, row) => acc + (row.score ?? 0), 0) / audits.length)
+      : 0,
+    critical: audits.filter((r) => r.level === "CRITICAL" || r.level === "HIGH").length,
+  };
 
   const pillars = [
     {
@@ -63,25 +71,17 @@ export default function HomePage() {
     const sb = getSupabaseClient();
     if (!sb) return;
 
-    sb.auth.getUser().then(({ data }) => {
-      setUserEmail(data.user?.email ?? null);
+    sb.auth.getSession().then(({ data }) => {
+      setUserEmail(data.session?.user?.email ?? null);
     });
 
-    sb.from("audits")
-      .select("score, level")
-      .order("created_at", { ascending: false })
-      .limit(100)
-      .then(({ data }) => {
-        if (!data || data.length === 0) return;
-        const total = data.length;
-        const sum = data.reduce((acc, row) => acc + (row.score ?? 0), 0);
-        const critical = data.filter((r) => r.level === "CRITICAL" || r.level === "HIGH").length;
-        setStats({
-          total,
-          avgScore: Math.round(sum / total),
-          critical,
-        });
-      });
+    const { data: sub } = sb.auth.onAuthStateChange((_ev, session) => {
+      setUserEmail(session?.user?.email ?? null);
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   return (

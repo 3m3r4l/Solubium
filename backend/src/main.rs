@@ -13,7 +13,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::{
-    extract::{Query, State},
+    extract::{DefaultBodyLimit, Query, State},
     http::{header, HeaderValue, Method},
     response::sse::{Event, KeepAlive, Sse},
     routing::{get, post},
@@ -66,6 +66,7 @@ async fn main() {
         .route("/health", get(health_handler))
         .route("/api/scan", post(scan_handler))
         .route("/api/scan/stream", get(scan_stream_handler))
+        .layer(DefaultBodyLimit::max(4096))
         .layer(cors)
         .with_state(state);
 
@@ -92,7 +93,8 @@ fn build_cors_layer(allowed_origin: &str) -> CorsLayer {
         .collect();
 
     if origins.is_empty() {
-        base.allow_origin(Any)
+        warn!("ALLOWED_ORIGIN had no valid origins; restricting CORS to http://localhost:3000");
+        base.allow_origin(HeaderValue::from_static("http://localhost:3000"))
     } else {
         base.allow_origin(origins)
     }
@@ -252,8 +254,8 @@ async fn execute_scan(
     };
 
     let website_url = market_data.as_ref().and_then(|m| m.website.as_deref());
-    if let Some(url) = website_url {
-        emit_log(log_tx, "WEB", format!("Analizando {url} con Firecrawl..."), "running").await;
+    if website_url.is_some() {
+        emit_log(log_tx, "WEB", "Inspeccionando sitio web oficial...", "running").await;
     } else {
         emit_log(log_tx, "WEB", "Sin sitio web oficial listado en DexScreener", "warn").await;
     }

@@ -25,8 +25,8 @@ export function Navbar() {
     const sb = getSupabaseClient();
     if (!sb) return;
 
-    sb.auth.getUser().then(({ data }) => {
-      setUserEmail(data.user?.email ?? null);
+    sb.auth.getSession().then(({ data }) => {
+      setUserEmail(data.session?.user?.email ?? null);
     });
 
     const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {

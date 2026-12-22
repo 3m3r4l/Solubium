@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ArrowUpRight, AlertTriangle, Radio } from "lucide-react";
+import { ArrowUpRight, Radio } from "lucide-react";
 import { useLiveAudits } from "@/lib/useLiveAudits";
 import { useLang } from "@/lib/i18n";
 import type { AuditRow, RiskLevel } from "@/lib/types";
@@ -21,9 +21,9 @@ const LEVEL_BADGE: Record<RiskLevel, { es: string; en: string; cls: string }> = 
 
 export function LiveFeed({ onSelectAudit, selectedId, latestAudit }: LiveFeedProps) {
   const { lang, t } = useLang();
-  const { audits, connected, dbPermissionError, publishAudit } = useLiveAudits();
+  const { audits, connected, publishAudit } = useLiveAudits("audits-live-feed");
 
-  // Merge newly completed local scan immediately and broadcast to other tabs
+  // Merge newly completed local scan immediately and sync across tabs & Dashboard
   useEffect(() => {
     if (!latestAudit) return;
     publishAudit(latestAudit);
@@ -54,18 +54,6 @@ export function LiveFeed({ onSelectAudit, selectedId, latestAudit }: LiveFeedPro
           {connected ? t("TIEMPO REAL", "REALTIME") : t("SINCRONIZADO", "LIVE SYNC")}
         </span>
       </div>
-
-      {dbPermissionError && (
-        <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5 font-mono text-[11px] text-amber-200">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-          <span>
-            {t(
-              "Error de permisos de Supabase. No se pudo sincronizar el feed de auditorías en tiempo real. Verifica que la tabla `audits` y la publicación de Realtime estén configuradas correctamente.",
-              "Supabase permission error. The real-time audit feed could not be synced. Make sure the `audits` table and the Realtime publication are set up correctly."
-            )}
-          </span>
-        </div>
-      )}
 
       {audits.length === 0 ? (
         <p className="py-6 text-center font-mono text-xs text-slate-500">

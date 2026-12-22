@@ -40,11 +40,14 @@ function CodeBlock({ title, code }: { title: string; code: string }) {
   );
 }
 
-const CURL_EXAMPLE = `curl -X POST http://localhost:8080/api/scan \\
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8080";
+
+const CURL_EXAMPLE = `curl -X POST ${API_BASE}/api/scan \\
   -H "Content-Type: application/json" \\
   -d '{"mint":"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263","lang":"es"}'`;
 
-const TS_EXAMPLE = `const resp = await fetch("http://localhost:8080/api/scan", {
+const TS_EXAMPLE = `const resp = await fetch("${API_BASE}/api/scan", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
@@ -68,7 +71,7 @@ use serde_json::json;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = Client::new();
     let res = client
-        .post("http://localhost:8080/api/scan")
+        .post("${API_BASE}/api/scan")
         .json(&json!({
             "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
             "lang": "en"
@@ -122,7 +125,7 @@ export default function ApiPage() {
       <header className="rounded-2xl border border-radar-border bg-radar-panel p-6 sm:p-8">
         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 font-mono text-xs text-sky-300">
           <Server className="h-3.5 w-3.5" />
-          Backend Rust (Axum) · Base URL: http://localhost:8080
+          Backend Rust (Axum) · Base URL: {API_BASE}
         </div>
         <h1 className="mt-3 text-2xl font-bold text-white sm:text-3xl">
           {t("Referencia de la API de Solubium IA", "Solubium IA API Reference")}

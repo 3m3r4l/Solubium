@@ -19,9 +19,23 @@ import { TerminalLogs } from "@/components/TerminalLogs";
 import { FindingCards } from "@/components/FindingCards";
 import { LiveFeed } from "@/components/LiveFeed";
 import { useLang } from "@/lib/i18n";
+import { broadcastLocalAudit } from "@/lib/useLiveAudits";
 import type { AuditRow, ScanLogEvent, ScanResponse } from "@/lib/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8080";
+
+function safeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const QUICK_MINTS = [
   { label: "BONK", mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
@@ -65,7 +79,7 @@ export function ScannerWorkspace({ showLiveFeed = true, initialAudit = null }: S
   const [loadedFromHistory, setLoadedFromHistory] = useState(Boolean(initialAudit));
 
   const publishLiveAudit = (data: ScanResponse) => {
-    setLatestAudit({
+    const row: AuditRow = {
       id: data.scan_id,
       mint: data.mint,
       score: data.score,
@@ -77,10 +91,18 @@ export function ScannerWorkspace({ showLiveFeed = true, initialAudit = null }: S
       verdict_text: data.verdict_text,
       audio_url: data.audio_url,
       created_at: data.created_at ?? new Date().toISOString(),
-    });
+    };
+    setLatestAudit(row);
+    broadcastLocalAudit(row);
   };
 
   const eventSourceRef = useRef<EventSource | null>(null);
+
+  useEffect(() => {
+    return () => {
+      eventSourceRef.current?.close();
+    };
+  }, []);
 
   useEffect(() => {
     if (initialAudit) {
@@ -239,8 +261,8 @@ export function ScannerWorkspace({ showLiveFeed = true, initialAudit = null }: S
     appendLog(
       t("HISTORIAL", "HISTORY"),
       t(
-        `Auditoría cargada al instante desde Supabase (${audit.mint.slice(0, 6)}...)`,
-        `Audit loaded instantly from Supabase (${audit.mint.slice(0, 6)}...)`
+        `Auditoría cargada desde el historial (${audit.mint.slice(0, 6)}...)`,
+        `Audit loaded from history (${audit.mint.slice(0, 6)}...)`
       ),
       "ok"
     );
@@ -338,7 +360,7 @@ export function ScannerWorkspace({ showLiveFeed = true, initialAudit = null }: S
                 <a
                   href={`https://solscan.io/token/${result.mint}`}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-black/40 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-sky-400 hover:text-sky-300"
                 >
                   Solscan <ExternalLink className="h-2.5 w-2.5" />
@@ -346,7 +368,7 @@ export function ScannerWorkspace({ showLiveFeed = true, initialAudit = null }: S
                 <a
                   href={`https://dexscreener.com/solana/${result.mint}`}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-black/40 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-emerald-400 hover:text-emerald-300"
                 >
                   DexScreener <ExternalLink className="h-2.5 w-2.5" />
@@ -494,16 +516,19 @@ export function ScannerWorkspace({ showLiveFeed = true, initialAudit = null }: S
                         : "N/A"}
                     </span>
                   </p>
-                  {result.market.website && (
-                    <a
-                      href={result.market.website}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 truncate text-sky-400 hover:underline"
-                    >
-                      {t("Sitio oficial", "Official site")} <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                  {(() => {
+                    const safeWebsite = safeHttpUrl(result.market.website);
+                    return safeWebsite ? (
+                      <a
+                        href={safeWebsite}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 truncate text-sky-400 hover:underline"
+                      >
+                        {t("Sitio oficial", "Official site")} <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : null;
+                  })()}
                 </div>
               ) : (
                 <p className="mt-3 font-mono text-xs text-slate-500">

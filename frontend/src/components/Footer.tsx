@@ -115,7 +115,7 @@ export function Footer() {
                 <a
                   href="https://github.com"
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="underline decoration-slate-700 underline-offset-4 transition hover:text-white"
                 >
                   GitHub
@@ -124,7 +124,7 @@ export function Footer() {
                 <a
                   href="https://x.com"
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="underline decoration-slate-700 underline-offset-4 transition hover:text-white"
                 >
                   {t("X / Comunidad", "X / Community")}
