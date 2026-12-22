@@ -9,6 +9,7 @@ import { useLang } from "@/lib/i18n";
 
 export function Navbar() {
   const pathname = usePathname();
+  const currentPath = (pathname || "/").replace(/\/+$/, "") || "/";
   const { lang, setLang, t } = useLang();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -95,7 +96,7 @@ export function Navbar() {
         {/* Desktop Links */}
         <div className="hidden md:flex md:items-center md:gap-1">
           {navLinks.map((item) => {
-            const active = pathname === item.href;
+            const active = currentPath === item.href;
             return (
               <Link
                 key={item.href}
@@ -163,7 +164,7 @@ export function Navbar() {
         <div className="border-t border-radar-border bg-radar-bg px-4 py-4 md:hidden">
           <div className="flex flex-col space-y-2">
             {navLinks.map((item) => {
-              const active = pathname === item.href;
+              const active = currentPath === item.href;
               return (
                 <Link
                   key={item.href}

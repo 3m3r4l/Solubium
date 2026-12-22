@@ -158,6 +158,23 @@ export function ScannerWorkspace({ showLiveFeed = true, initialAudit = null }: S
     setLogs([]);
     appendLog(t("CLIENTE", "CLIENT"), `${t("Mint objetivo", "Target mint")}: ${mint} (${lang})`, "info");
 
+    // Prevent browser Mixed Content / localhost failures on HTTPS previews (e.g. Netlify/Vercel)
+    if (
+      typeof window !== "undefined" &&
+      window.location.protocol === "https:" &&
+      API_URL.startsWith("http://")
+    ) {
+      const previewMsg = t(
+        "Vista previa del frontend activa: el motor de escaneo aún no está conectado a un backend HTTPS público.",
+        "Frontend preview active: the scan engine is not connected to a public HTTPS backend yet."
+      );
+      appendLog(t("AVISO", "INFO"), previewMsg, "warn");
+      setError(previewMsg);
+      setScanning(false);
+      setActiveStage(null);
+      return;
+    }
+
     const streamUrl = `${API_URL}/api/scan/stream?mint=${encodeURIComponent(mint)}&lang=${lang}`;
 
     try {
